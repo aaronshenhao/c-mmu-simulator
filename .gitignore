@@ -1,0 +1,5 @@
+# translate executable
+translate
+
+# Object files
+*.o
