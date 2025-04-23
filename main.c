@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <stdint.h>
+#include <string.h>
 
 #ifndef NDEBUG
 #   define DEBUG(format, ...) fprintf(stderr, format, ## __VA_ARGS__)
@@ -15,12 +16,17 @@
 #define PAGE_NUM_BITS 10
 #define MAX_LINE_LENGTH 32 // Assuming largest possible address is ULLONG_MAX (8 bytes)
 
+#define N_PAGES 1024
+#define N_FRAMES 256
+
 #define BITS_PER_BYTE 8
 
 // TODO: Debug statements + stderr
 // TODO: % in filename edge case , file/fgets error handling
 
-void parse_address(uint32_t logical_addr);
+
+void parse_address(uint32_t logical_addr, uint32_t* page_number, uint32_t* offset);
+void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem);
 
 int main(int argc, char* argv[]) {
 
@@ -75,6 +81,10 @@ int main(int argc, char* argv[]) {
     char buffer[MAX_LINE_LENGTH];
     char *end_ptr; // Used by strtol
 
+    // Initialize page table and physical memory (set present bit to 0)
+    uint32_t page_table[N_PAGES] = {0};
+    bool physical_mem[N_FRAMES] = {false};
+
     // Read the file line by line
     while (fgets(buffer, sizeof(buffer), fp) != NULL) {
         line_num++;
@@ -93,7 +103,15 @@ int main(int argc, char* argv[]) {
         }
 
         DEBUG("%d: %u\n", line_num, logical_addr);
-        parse_address(logical_addr);
+
+        // Decide what task to do
+        if (strcmp(task, "task1") == 0) {
+            uint32_t page_number;
+            uint32_t offset;
+            parse_address(logical_addr, &page_number, &offset);
+        } else if (strcmp(task, "task2") == 0) {
+            translate_address(logical_addr, page_table, physical_mem);
+        }
     }
 
     fclose(fp);
@@ -102,21 +120,62 @@ int main(int argc, char* argv[]) {
 }
 
 /*
-* Extracts the page number and offset, and prints an execution transcript in the form:
+* Extracts the page number and offset.
+*
+* Execution transcript:
 * logical-address=<laddress>,page-number=<pnumber>,offset=<poffset>
 */
-void parse_address(uint32_t logical_addr) {
+void parse_address(uint32_t logical_addr, uint32_t *page_number, uint32_t *offset) {
+    // Mask the unused bits
     const int masked_bits = OFFSET_BITS + PAGE_NUM_BITS;
     const int masked_addr = logical_addr & ((1 << masked_bits) - 1);
-    const int page_num = masked_addr >> OFFSET_BITS;
-    const int offset = masked_addr & ((1 << OFFSET_BITS) - 1);
 
-    printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr, page_num, offset);
+    // Get the page number and offset
+    *page_number = masked_addr >> OFFSET_BITS;
+    *offset = masked_addr & ((1 << OFFSET_BITS) - 1);
+
+    // Print execution transcript
+    printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr, *page_number, *offset);
 }
 
 /*
 * Converts the logical address to a physical address. Allocates frames as required.
+*
+* Execution transcript:
+* page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
 */
-void translate_address(uint32_t logical_addr) {
-        
+void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem) {
+    uint32_t page_number;
+    uint32_t offset;
+
+    // 1. Extract page number and offset
+    parse_address(logical_addr, &page_number, &offset);
+
+    // 2. Identify the relevant page table entry
+    uint32_t pte = page_table[page_number];
+    
+    // 3. Check for page fault
+    const bool page_fault = ((pte & 1) == 0);
+
+    // If page fault, allocate page to free frame and update page table entry
+    if (page_fault) {
+        for (int i = 0; i < N_FRAMES; i++) {
+            if (!physical_mem[i]) {
+                physical_mem[i] = true;
+                pte = (i << 1) | 1;
+                page_table[page_number] = pte;
+                DEBUG("Frame %d allocated.\n", i);
+                break;
+            }
+        }
+    }
+    
+    // 4. Calculate frame number and physical address
+    const uint32_t frame_num = pte >> 1;
+    const uint32_t physical_addr = frame_num << OFFSET_BITS | offset;
+    
+    // 5. Print execution transcript
+    printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
+           page_number, page_fault, frame_num, physical_addr);
+
 }
