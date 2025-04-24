@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "queue.h"
+
 #ifndef NDEBUG
 #   define DEBUG(format, ...) fprintf(stderr, format, ## __VA_ARGS__)
 #else
@@ -24,9 +26,9 @@
 // TODO: Debug statements + stderr
 // TODO: % in filename edge case , file/fgets error handling
 
-
 void parse_address(uint32_t logical_addr, uint32_t* page_number, uint32_t* offset);
 void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem);
+void translate_address2(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem, Queue *queue);
 
 int main(int argc, char* argv[]) {
 
@@ -85,6 +87,11 @@ int main(int argc, char* argv[]) {
     uint32_t page_table[N_PAGES] = {0};
     bool physical_mem[N_FRAMES] = {false};
 
+    // Initialize queue for FIFO
+    Queue queue;
+    QueueItem queue_buffer[N_FRAMES];
+    queue_init(&queue, queue_buffer, N_FRAMES);
+
     // Read the file line by line
     while (fgets(buffer, sizeof(buffer), fp) != NULL) {
         line_num++;
@@ -111,6 +118,8 @@ int main(int argc, char* argv[]) {
             parse_address(logical_addr, &page_number, &offset);
         } else if (strcmp(task, "task2") == 0) {
             translate_address(logical_addr, page_table, physical_mem);
+        } else if (strcmp(task, "task3") == 0) {
+            translate_address2(logical_addr, page_table, physical_mem, &queue);
         }
     }
 
@@ -161,12 +170,87 @@ void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physic
     if (page_fault) {
         for (int i = 0; i < N_FRAMES; i++) {
             if (!physical_mem[i]) {
+                // Allocate the page into physical memory
                 physical_mem[i] = true;
+
+                // Update the page table
                 pte = (i << 1) | 1;
                 page_table[page_number] = pte;
+
                 DEBUG("Frame %d allocated.\n", i);
                 break;
             }
+        }
+    }
+    
+    // 4. Calculate frame number and physical address
+    const uint32_t frame_num = pte >> 1;
+    const uint32_t physical_addr = frame_num << OFFSET_BITS | offset;
+    
+    // 5. Print execution transcript
+    printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
+           page_number, page_fault, frame_num, physical_addr);
+
+}
+
+/*
+* Converts the logical address to a physical address. Allocates frames as required.
+*
+* Execution transcript:
+* evicted-page=<epage>,freed-frame=<fframe>
+* page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
+*/
+void translate_address2(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem, Queue *queue) {
+    uint32_t page_number;
+    uint32_t offset;
+
+    // 1. Extract page number and offset
+    parse_address(logical_addr, &page_number, &offset);
+
+    // 2. Identify the relevant page table entry
+    uint32_t pte = page_table[page_number];
+    
+    // 3. Check for page fault
+    const bool page_fault = ((pte & 1) == 0);
+
+    // a) If page fault, allocate page to free frame and update page table entry
+    if (page_fault) {
+        bool free_frame = false;
+
+        for (int i = 0; i < N_FRAMES; i++) {
+            if (!physical_mem[i]) {
+                // Allocate the page into physical memory
+                physical_mem[i] = true;
+
+                // Update the page table and PTE
+                pte = (i << 1) | 1;
+                page_table[page_number] = pte;
+
+                // Add page number to FIFO queue
+                queue_enqueue(queue, page_number);
+
+                free_frame = true;
+                DEBUG("Frame %d allocated.\n", i);
+                break;
+            }
+        }
+
+        // b) Free a frame according to FIFO algorithm
+        if (!free_frame) {
+            // Evict oldest page
+            QueueItem evicted_page;
+            queue_dequeue(queue, &evicted_page);
+
+            // Create new PTE and update page table (toggle present bit on eviected page)
+            pte = page_table[evicted_page];
+            page_table[evicted_page] = pte & 0;
+            page_table[page_number] = pte;
+
+            // Add page number to FIFO queue
+            queue_enqueue(queue, page_number);
+
+            // Print eviction execution transcript
+            printf("evicted-page=%d,freed-frame=%d\n", evicted_page, pte>>1);
         }
     }
     
