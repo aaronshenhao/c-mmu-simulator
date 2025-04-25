@@ -1,5 +1,8 @@
 # translate executable
 translate
 
+# Queue testing files
+test_queue
+
 # Object files
 *.o
