@@ -6,3 +6,9 @@ test_queue
 
 # Object files
 *.o
+
+# clangd LSP files
+compile_commands.json
+
+# Misc
+.cache/**
