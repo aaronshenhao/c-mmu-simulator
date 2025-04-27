@@ -287,8 +287,9 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
 
     // a) If page fault, allocate page to free frame and update page table entry
     PageNumber evicted_page = -1;
-    bool page_was_evicted;
+    bool page_was_evicted = false;
     FrameNumber frame_number = -1;
+
     if (page_fault) {
         page_was_evicted = handle_page_fault(page_table, physical_mem, page_number, queue,
                               &frame_number, &evicted_page);
