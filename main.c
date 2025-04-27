@@ -26,6 +26,8 @@
 
 // TLB variables
 #define FRAME_NUM_BITS PAGE_NUM_BITS
+// Should correspond to TLBCounter's type
+#define TLB_COUNTER_MAX ULONG_MAX
 
 // For IO (large enough to fit >64 bit address sizes)
 #define MAX_LINE_LENGTH 32
@@ -35,11 +37,33 @@
 // TODO: Debug statements + stderr
 // TODO: % in filename edge case , file/fgets error handling
 
+typedef uint32_t LogicalAddr;
+typedef uint32_t PageNumber;
+typedef uint32_t FrameNumber;
+typedef uint32_t Offset;
+
+typedef uint32_t PTE;
+typedef uint32_t TLBEntry;
+typedef unsigned long TLBCounter;
+
+typedef struct {
+    TLBEntry entries[TLB_SIZE];
+    TLBCounter last_access[TLB_SIZE];
+    TLBCounter counter;
+} TLB;
+
+typedef struct {
+    PTE page_table[N_PAGES];
+    bool physical_mem[N_FRAMES];
+    Queue *page_queue;
+    TLB *tlb;
+} MMU;
+
 void parse_address(uint32_t logical_addr, uint32_t* page_number, uint32_t* offset);
-void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem);
-void translate_address2(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem, Queue *queue);
-void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem, Queue *queue,
-                        uint32_t *tlb, unsigned long *tlb_last_access, unsigned long *tlb_counter);
+void do_task_1(LogicalAddr logical_addr, MMU *mmu);
+void translate_address(LogicalAddr logical_addr, MMU *mmu);
+void translate_address2(LogicalAddr logical_addr, MMU *mmu);
+void translate_address3(LogicalAddr logical_addr, MMU *mmu);
 
 int main(int argc, char* argv[]) {
 
@@ -90,23 +114,46 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+
+    // For reading
     int line_num = 0;
     char buffer[MAX_LINE_LENGTH];
     char *end_ptr; // Used by strtol
 
-    // Initialize page table and physical memory (set present bit to 0)
-    uint32_t page_table[N_PAGES] = {0};
-    bool physical_mem[N_FRAMES] = {false};
+    // Initialize MMU
+    // TODO: Separate out into init function
+    // Set page table present bit to 0, physical mem entries to false
+    MMU mmu = {0};
+    TLB tlb = {0};
+    Queue page_queue;
+    
+    mmu.page_queue = &page_queue;
+    mmu.tlb = &tlb;
+    
 
-    // Initialize queue for FIFO
-    Queue queue;
+    // Initialize TLB and Queue
     QueueItem queue_buffer[N_FRAMES];
-    queue_init(&queue, queue_buffer, N_FRAMES);
+    queue_init(mmu.page_queue, queue_buffer, N_FRAMES);
 
-    // Initialize TLB
-    uint32_t tlb[TLB_SIZE] = {0};
-    unsigned long tlb_last_access[TLB_SIZE] = {ULONG_MAX};
-    unsigned long tlb_counter = 0;
+    // Initialize TLB (assumes MMU struct already zeroed)
+    for (int i = 0; i < TLB_SIZE; i++) {
+        mmu.tlb->last_access[i] = TLB_COUNTER_MAX;
+    }
+
+    void (*task_func)(LogicalAddr logical_addr, MMU *mmu);
+
+    if (strcmp(task, "task1") == 0) {
+        task_func = do_task_1;
+    } else if (strcmp(task, "task2") == 0) {
+        task_func = translate_address2;
+    } else if (strcmp(task, "task3") == 0) {
+        task_func = translate_address2;
+    } else if (strcmp(task, "task4") == 0) {
+        task_func = translate_address3;
+    } else {
+        fprintf(stderr, "Task %s is not recognized.\n", task);
+        return 1;
+    }
 
     // Read the file line by line
     while (fgets(buffer, sizeof(buffer), fp) != NULL) {
@@ -127,18 +174,7 @@ int main(int argc, char* argv[]) {
 
         DEBUG("%d: %u\n", line_num, logical_addr);
 
-        // Decide what task to do
-        if (strcmp(task, "task1") == 0) {
-            uint32_t page_number;
-            uint32_t offset;
-            parse_address(logical_addr, &page_number, &offset);
-        } else if (strcmp(task, "task2") == 0) {
-            translate_address(logical_addr, page_table, physical_mem);
-        } else if (strcmp(task, "task3") == 0) {
-            translate_address2(logical_addr, page_table, physical_mem, &queue);
-        } else if (strcmp(task, "task4") == 0) {
-            translate_address3(logical_addr, page_table, physical_mem, &queue, tlb, tlb_last_access, &tlb_counter);
-        }
+        task_func(logical_addr, &mmu);
     }
 
     fclose(fp);
@@ -152,10 +188,10 @@ int main(int argc, char* argv[]) {
 * Execution transcript:
 * logical-address=<laddress>,page-number=<pnumber>,offset=<poffset>
 */
-void parse_address(uint32_t logical_addr, uint32_t *page_number, uint32_t *offset) {
+void parse_address(LogicalAddr logical_addr, PageNumber *page_number, Offset *offset) {
     // Mask the unused bits
-    const int masked_bits = OFFSET_BITS + PAGE_NUM_BITS;
-    const int masked_addr = logical_addr & ((1 << masked_bits) - 1);
+    const LogicalAddr masked_bits = OFFSET_BITS + PAGE_NUM_BITS;
+    const LogicalAddr masked_addr = logical_addr & ((1 << masked_bits) - 1);
 
     // Get the page number and offset
     *page_number = masked_addr >> OFFSET_BITS;
@@ -165,13 +201,22 @@ void parse_address(uint32_t logical_addr, uint32_t *page_number, uint32_t *offse
     printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr, *page_number, *offset);
 }
 
+
+void do_task_1(LogicalAddr logical_addr, MMU *mmu) {
+    PageNumber page_number;
+    Offset offset;
+    parse_address(logical_addr, &page_number, &offset);
+}
+
 /*
 * Converts the logical address to a physical address. Allocates frames as required.
 *
 * Execution transcript:
 * page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
 */
-void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem) {
+void translate_address(LogicalAddr logical_addr, MMU *mmu) {
+    PTE *page_table = mmu->page_table;
+    bool *physical_mem = mmu->physical_mem;
     uint32_t page_number;
     uint32_t offset;
 
@@ -218,7 +263,10 @@ void translate_address(uint32_t logical_addr, uint32_t *page_table, bool *physic
 * evicted-page=<epage>,freed-frame=<fframe>
 * page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
 */
-void translate_address2(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem, Queue *queue) {
+void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
+    PTE *page_table = mmu->page_table;
+    bool *physical_mem = mmu->physical_mem;
+    Queue *queue = mmu->page_queue;
     uint32_t page_number;
     uint32_t offset;
 
@@ -290,8 +338,15 @@ void translate_address2(uint32_t logical_addr, uint32_t *page_table, bool *physi
 * evicted-page=<epage>,freed-frame=<fframe>
 * page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
 */
-void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physical_mem, Queue *queue,
-                        uint32_t *tlb, unsigned long *tlb_last_access, unsigned long *tlb_counter) {
+void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
+    PTE *page_table = mmu->page_table;
+    bool *physical_mem = mmu->physical_mem;
+    Queue *queue = mmu->page_queue;
+
+    TLB *tlb = mmu->tlb;
+    TLBEntry *tlb_entries = tlb->entries;
+    TLBCounter *tlb_last_access = tlb->last_access;
+    TLBCounter *tlb_counter = &(tlb->counter);
     uint32_t page_number;
     uint32_t offset;
     bool page_fault = false;
@@ -306,7 +361,7 @@ void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physi
     // 2. Look for TLB entry
     int tlb_size = 0;
     for (int i = 0; i < TLB_SIZE; i++) {
-        uint32_t tlb_entry = tlb[i];
+        uint32_t tlb_entry = tlb_entries[i];
 
         // Check if TLB entry is set
         if ((tlb_entry & 1) == 0) {
@@ -398,7 +453,7 @@ void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physi
     if (page_fault && !free_frame) {
         // Flush TLB entry corresponding to evicted page
         for (int i = 0; i < TLB_SIZE; i++) {
-            uint32_t tlb_entry = tlb[i];
+            uint32_t tlb_entry = tlb_entries[i];
 
             // Check if TLB entry is set
             if ((tlb_entry & 1) == 0) {
@@ -413,7 +468,7 @@ void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physi
 
             // If evicted page in TLB, flush it
             if (tlb_page_num == evicted_page) {
-                tlb[i] = 0;
+                tlb_entries[i] = 0;
                 --tlb_size;
 
                 // Print execution transcript
@@ -430,7 +485,7 @@ void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physi
 
         // Try to find a free spot in the TLB
         for (int i = 0; i < TLB_SIZE; ++i) {
-            if ((tlb[i] & 1) == 0) {
+            if ((tlb_entries[i] & 1) == 0) {
                 free_tlb_index = i;
                 tlb_is_full = false;
             }
@@ -449,7 +504,7 @@ void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physi
             }
 
             // Get page number of evicted entry (for execution transcript)
-            uint32_t evicted_entry = tlb[free_tlb_index];
+            uint32_t evicted_entry = tlb_entries[free_tlb_index];
 
             // Optional: Mask unused bits (if dirty bits possible)
             const int masked_bits = PAGE_NUM_BITS + FRAME_NUM_BITS + 1;
@@ -465,7 +520,7 @@ void translate_address3(uint32_t logical_addr, uint32_t *page_table, bool *physi
         // Create TLB entry
         uint32_t tlb_entry = (page_number << (FRAME_NUM_BITS + 1)) | (frame_number << 1) | 1;
 
-        tlb[free_tlb_index] = tlb_entry;
+        tlb_entries[free_tlb_index] = tlb_entry;
         tlb_last_access[free_tlb_index] = *tlb_counter;
     }
 
