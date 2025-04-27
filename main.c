@@ -201,6 +201,57 @@ void parse_address(LogicalAddr logical_addr, PageNumber *page_number, Offset *of
     printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr, *page_number, *offset);
 }
 
+bool handle_page_fault(
+    PTE *page_table,
+    bool *physical_mem,
+    PageNumber page_number,
+    Queue *queue,
+    FrameNumber *frame_number,
+    PageNumber *evicted_page
+) {
+    bool evict_page = true;
+    PageNumber pte = -1;
+
+    // a) Try to allocate a page into physical memory
+    for (int i = 0; i < N_FRAMES; i++) {
+        if (!physical_mem[i]) {
+            // Allocate the page into physical memory
+            physical_mem[i] = true;
+
+            // Update the page table and PTE
+            pte = (i << 1) | 1;
+            page_table[page_number] = pte;
+
+            evict_page = false;
+            DEBUG("Frame %d allocated.\n", i);
+            break;
+        }
+    }
+
+    // b) If no free frame, free one according to FIFO algorithm
+    if (evict_page) {
+        // Evict oldest page
+        queue_dequeue(queue, evicted_page);
+
+        // Create new PTE and update page table (toggle present bit on evicted page)
+        pte = page_table[*evicted_page];
+        page_table[*evicted_page] = pte & ~1;
+        page_table[page_number] = pte;
+
+        // Print eviction execution transcript
+        printf("evicted-page=%d,freed-frame=%d\n", *evicted_page, pte>>1);
+    }
+
+    // Add page number to FIFO queue
+    queue_enqueue(queue, page_number);
+
+    // Set the frame number
+    *frame_number = pte >> 1;
+
+
+    return evict_page;
+}
+
 
 void do_task_1(LogicalAddr logical_addr, MMU *mmu) {
     PageNumber page_number;
@@ -280,53 +331,20 @@ void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
     const bool page_fault = ((pte & 1) == 0);
 
     // a) If page fault, allocate page to free frame and update page table entry
+    FrameNumber frame_number = -1;
     if (page_fault) {
-        bool free_frame = false;
-
-        for (int i = 0; i < N_FRAMES; i++) {
-            if (!physical_mem[i]) {
-                // Allocate the page into physical memory
-                physical_mem[i] = true;
-
-                // Update the page table and PTE
-                pte = (i << 1) | 1;
-                page_table[page_number] = pte;
-
-                // Add page number to FIFO queue
-                queue_enqueue(queue, page_number);
-
-                free_frame = true;
-                DEBUG("Frame %d allocated.\n", i);
-                break;
-            }
-        }
-
-        // b) Free a frame according to FIFO algorithm
-        if (!free_frame) {
-            // Evict oldest page
-            QueueItem evicted_page;
-            queue_dequeue(queue, &evicted_page);
-
-            // Create new PTE and update page table (toggle present bit on eviected page)
-            pte = page_table[evicted_page];
-            page_table[evicted_page] = pte & 0;
-            page_table[page_number] = pte;
-
-            // Add page number to FIFO queue
-            queue_enqueue(queue, page_number);
-
-            // Print eviction execution transcript
-            printf("evicted-page=%d,freed-frame=%d\n", evicted_page, pte>>1);
-        }
+        PageNumber evicted_page;
+        handle_page_fault(page_table, physical_mem, page_number, queue, &frame_number, &evicted_page);
+    } else {
+        frame_number = pte >> 1;
     }
     
     // 4. Calculate frame number and physical address
-    const uint32_t frame_num = pte >> 1;
-    const uint32_t physical_addr = frame_num << OFFSET_BITS | offset;
+    const uint32_t physical_addr = frame_number << OFFSET_BITS | offset;
     
     // 5. Print execution transcript
     printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
-           page_number, page_fault, frame_num, physical_addr);
+           page_number, page_fault, frame_number, physical_addr);
 
 }
 
@@ -400,57 +418,22 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     
     // 4. Check for page fault
     page_fault = ((pte & 1) == 0);
-    bool free_frame = false;
-    uint32_t evicted_page;
 
+    // a) If page fault, allocate page to free frame and update page table entry
+    PageNumber evicted_page = -1;
+    FrameNumber frame_number = -1;
     if (page_fault) {
-
-        // a) Try to allocate page in increasing frame number
-        for (int i = 0; i < N_FRAMES; i++) {
-            if (!physical_mem[i]) {
-                // Allocate the page into physical memory
-                physical_mem[i] = true;
-
-                // Update the page table and PTE
-                pte = (i << 1) | 1;
-                page_table[page_number] = pte;
-
-                // Add page number to FIFO queue
-                queue_enqueue(queue, page_number);
-
-                free_frame = true;
-                DEBUG("Frame %d allocated.\n", i);
-                break;
-            }
-        }
-
-        // b) Free a frame according to FIFO algorithm
-        if (!free_frame) {
-            // Evict oldest page
-            queue_dequeue(queue, &evicted_page);
-
-            // Update the pte to point to new frame (can reuse old PTE)
-            pte = page_table[evicted_page];
-
-            // Update the page table
-            page_table[evicted_page] = pte & 0;
-            page_table[page_number] = pte;
-
-            // Add page number to FIFO queue
-            queue_enqueue(queue, page_number);
-
-            // Print execution transcript
-            printf("evicted-page=%d,freed-frame=%d\n", evicted_page, pte>>1);
-        }
+        handle_page_fault(page_table, physical_mem, page_number, queue, &frame_number, &evicted_page);
+    } else {
+        frame_number = pte >> 1;
     }
 
     // 5. Calculate frame number and physical address
-    const uint32_t frame_number = pte >> 1;
     const uint32_t physical_addr = frame_number << OFFSET_BITS | offset;
 
     // Update the TLB after TLB miss
-    // Case 1: Page fault and frame was freed
-    if (page_fault && !free_frame) {
+    // Case 1: Page fault and page was evicted (frame freed)
+    if (page_fault && evicted_page) {
         // Flush TLB entry corresponding to evicted page
         for (int i = 0; i < TLB_SIZE; i++) {
             uint32_t tlb_entry = tlb_entries[i];
