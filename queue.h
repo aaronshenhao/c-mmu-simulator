@@ -1,19 +1,20 @@
-#include <stddef.h>
-#include <stdint.h>
-#include <stdbool.h>
+#ifndef QUEUE_H
+#define QUEUE_H
 
-typedef uint32_t QueueItem;
+#include "mem_types.h"
+#include <stddef.h>
 
 typedef struct {
-    QueueItem *buffer; // Buffer array
+    PageNumber *buffer; // Buffer array
     size_t head; // Index of the first item
     size_t tail; // Index of the last item
     size_t size; // Number of current items
     size_t capacity; // Maximum items (buffer size)
 } Queue;
 
-bool queue_init(Queue *queue, QueueItem *buffer, size_t capacity);
-bool queue_enqueue(Queue *queue, QueueItem item);
-bool queue_dequeue(Queue *queue, QueueItem *item);
+bool queue_init(Queue *queue, PageNumber *buffer, size_t capacity);
+bool queue_enqueue(Queue *queue, PageNumber item);
+bool queue_dequeue(Queue *queue, PageNumber *item);
 bool queue_is_empty(Queue *queue);
 
+#endif

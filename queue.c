@@ -15,7 +15,7 @@
 *
 * Returns true on success, false on error.
 */
-bool queue_init(Queue *queue, QueueItem *buffer, size_t capacity) {
+bool queue_init(Queue *queue, PageNumber *buffer, size_t capacity) {
     // Validate arguments
     if (!queue || !buffer || capacity <= 0) {
         return false;
@@ -34,7 +34,7 @@ bool queue_init(Queue *queue, QueueItem *buffer, size_t capacity) {
 *
 * Returns true on success, false on failure.
 */
-bool queue_enqueue(Queue *queue, QueueItem item) {
+bool queue_enqueue(Queue *queue, PageNumber item) {
     // Check if there is space available
     if (queue->size == queue->capacity) {
         return false;
@@ -51,7 +51,7 @@ bool queue_enqueue(Queue *queue, QueueItem item) {
 *
 * Returns true on success, false on failure.
 */
-bool queue_dequeue(Queue *queue, QueueItem *item) {
+bool queue_dequeue(Queue *queue, PageNumber *item) {
     // Check if queue is empty
     if (queue_is_empty(queue)) {
         return false;
