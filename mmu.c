@@ -38,19 +38,15 @@ void mmu_destroy(MMU *mmu) {
 
 void handle_page_fault(MMU *mmu, PageNumber page_number,
                        FrameNumber *frame_number) {
-    PTE *page_table = mmu->page_table;
-    bool *physical_mem = mmu->physical_mem;
     TLB *tlb = mmu->tlb;
     Queue *queue = mmu->page_queue;
 
     // a) Try to allocate a page into physical memory
-    bool const page_allocated = allocate_page_to_frame(
-        page_table, physical_mem, page_number, frame_number);
+    bool const page_allocated = allocate_page_to_frame(mmu, page_number, frame_number);
 
     // b) If no free frame, free one according to FIFO algorithm
     if (!page_allocated) {
-        const PageNumber evicted_page = evict_page_with_fifo(
-            page_table, physical_mem, queue, page_number, frame_number);
+        const PageNumber evicted_page = evict_page_with_fifo(mmu, page_number, frame_number);
 
         if (tlb != NULL) {
             tlb_flush(tlb, evicted_page);

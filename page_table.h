@@ -1,6 +1,9 @@
+#ifndef PAGE_TABLE_H
+#define PAGE_TABLE_H
+
 #include <stdbool.h>
 #include "mem_types.h"
-#include "queue.h"
+#include "mmu.h"
 
 /*
  * Creates a page table entry, given the frame number.
@@ -35,7 +38,7 @@ inline FrameNumber pte_mark_absent(PTE pte) {
  *
  * @return True if successful, false if no free frames.
  */
-bool allocate_page_to_frame(PTE *page_table, bool *physical_mem, PTE page_number, FrameNumber *freed_frame);
+bool allocate_page_to_frame(MMU *mmu, PTE page_number, FrameNumber *freed_frame);
 
 /**
  * Evicts a page from the page table, using the provided FIFO queue, then returns it. Also sets the
@@ -43,4 +46,6 @@ bool allocate_page_to_frame(PTE *page_table, bool *physical_mem, PTE page_number
  *
  * @returns The evicted page number
  */
-PageNumber evict_page_with_fifo(PTE *page_table, bool *physical_mem, Queue *queue, PTE page_number, FrameNumber *freed_frame);
+PageNumber evict_page_with_fifo(MMU *mmu, PTE page_number, FrameNumber *freed_frame);
+
+#endif

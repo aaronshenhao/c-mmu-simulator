@@ -10,7 +10,6 @@
 #include "mem_defs.h"
 #include "mem_types.h"
 #include "mmu.h"
-#include "page_table.h"
 
 inline PhysicalAddr calculate_physical_address(FrameNumber frame_number,
                                                Offset offset);

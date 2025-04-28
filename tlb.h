@@ -1,3 +1,6 @@
+#ifndef TLB_H
+#define TLB_H
+
 #include <stddef.h>
 #include <stdbool.h>
 
@@ -129,3 +132,4 @@ inline bool tlb_is_valid(TLBEntry tlb_entry) {
     return tlb_entry & 1;
 }
 
+#endif

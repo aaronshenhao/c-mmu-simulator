@@ -1,3 +1,6 @@
+#ifndef MMU_H
+#define MMU_H
+
 #include <stdbool.h>
 #include "mem_defs.h"
 #include "mem_types.h"
@@ -104,3 +107,5 @@ inline Offset calculate_offset(LogicalAddr logical_addr) {
 inline PageNumber calculate_laddr_page_num(LogicalAddr logical_addr) {
     return (logical_addr & LOGICAL_ADDR_MASK) >> OFFSET_BITS;
 }
+
+#endif
