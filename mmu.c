@@ -1,6 +1,7 @@
 #include "mmu.h"
 #include "mem_types.h"
 #include "page_table.h"
+#include <stdio.h>
 
 void handle_page_fault(MMU *mmu, PageNumber page_number,
                        FrameNumber *frame_number) {
@@ -38,4 +39,26 @@ bool page_lookup(PTE *page_table, PageNumber page_number,
     *frame_number = pte_frame_num(pte);
 
     return true;
+}
+
+/*
+ * Extracts the page number and offset.=
+ *
+ *
+ * Execution transcript:
+ * logical-address=<laddress>,page-number=<pnumber>,offset=<poffset>
+ */
+void parse_address(LogicalAddr logical_addr, PageNumber *page_number,
+                   Offset *offset) {
+    // Mask the unused bits
+    const LogicalAddr masked_bits = OFFSET_BITS + PAGE_NUM_BITS;
+    const LogicalAddr masked_addr = logical_addr & ((1 << masked_bits) - 1);
+
+    // Get the page number and offset
+    *page_number = masked_addr >> OFFSET_BITS;
+    *offset = masked_addr & ((1 << OFFSET_BITS) - 1);
+
+    // Print execution transcript
+    printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr,
+           *page_number, *offset);
 }

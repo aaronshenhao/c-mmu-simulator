@@ -16,8 +16,6 @@
 inline PhysicalAddr calculate_physical_address(FrameNumber frame_number,
                                                Offset offset);
 
-void parse_address(uint32_t logical_addr, uint32_t *page_number,
-                   uint32_t *offset);
 void do_task_1(LogicalAddr logical_addr, MMU *mmu);
 void translate_address2(LogicalAddr logical_addr, MMU *mmu);
 void translate_address3(LogicalAddr logical_addr, MMU *mmu);
@@ -136,27 +134,6 @@ int main(int argc, char *argv[]) {
     return 0;
 }
 
-/*
- * Extracts the page number and offset.=
- *
- *
- * Execution transcript:
- * logical-address=<laddress>,page-number=<pnumber>,offset=<poffset>
- */
-void parse_address(LogicalAddr logical_addr, PageNumber *page_number,
-                   Offset *offset) {
-    // Mask the unused bits
-    const LogicalAddr masked_bits = OFFSET_BITS + PAGE_NUM_BITS;
-    const LogicalAddr masked_addr = logical_addr & ((1 << masked_bits) - 1);
-
-    // Get the page number and offset
-    *page_number = masked_addr >> OFFSET_BITS;
-    *offset = masked_addr & ((1 << OFFSET_BITS) - 1);
-
-    // Print execution transcript
-    printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr,
-           *page_number, *offset);
-}
 
 void do_task_1(LogicalAddr logical_addr, MMU *mmu) {
     PageNumber page_number;

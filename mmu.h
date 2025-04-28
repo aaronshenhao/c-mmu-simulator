@@ -18,6 +18,15 @@ void handle_page_fault(
 );
 
 /**
+ * Decomposes a logical address into the page number and offset.
+ *
+ * @param[in]  logical_addr The logical address.
+ * @param[out] page_number  A pointer to the page number.
+ * @param[out] offset       A pointer to the offset.
+ */
+void parse_address(LogicalAddr logical_addr, PageNumber *page_number, Offset *offset);
+
+/**
  * Looks up the page in the page table.
  *
  * @param[in]  page_table   A pointer to the page table.
