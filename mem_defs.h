@@ -1,7 +1,7 @@
 // MMU variables
 #define N_PAGES 1024
 #define N_FRAMES 256
-#define TLB_SIZE 32
+#define TLB_CAPACITY 32
 
 // PTE variables (make sure can fit into 32 bits)
 #define OFFSET_BITS 12

@@ -91,7 +91,7 @@ int main(int argc, char *argv[]) {
     queue_init(mmu.page_queue, queue_buffer, N_FRAMES);
 
     // Initialize TLB (assumes MMU struct already zeroed)
-    for (int i = 0; i < TLB_SIZE; i++) {
+    for (int i = 0; i < TLB_CAPACITY; i++) {
         mmu.tlb->last_access[i] = TLB_COUNTER_MAX;
     }
 
@@ -164,11 +164,6 @@ void do_task_1(LogicalAddr logical_addr, MMU *mmu) {
     parse_address(logical_addr, &page_number, &offset);
 }
 
-inline PhysicalAddr calculate_physical_address(FrameNumber frame_number,
-                                               Offset offset) {
-    return frame_number << OFFSET_BITS | offset;
-}
-
 /*
  * Converts the logical address to a physical address. Allocates frames as
  * required.
@@ -232,48 +227,16 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     // 1. Extract page number and offset
     parse_address(logical_addr, &page_number, &offset);
 
-    // Update TLB counter prior to TLB operations
-    *tlb_counter = *tlb_counter + 1;
-
-    // 2. Look for TLB entry
-    int tlb_size = 0;
-    for (int i = 0; i < TLB_SIZE; i++) {
-        uint32_t tlb_entry = tlb_entries[i];
-
-        // Check if TLB entry is set
-        if ((tlb_entry & 1) == 0) {
-            continue;
-        }
-
-        // Optional: Mask unused bits (if dirty bits possible)
-        const int masked_bits = PAGE_NUM_BITS + FRAME_NUM_BITS + 1;
-        tlb_entry = tlb_entry & ((1 << masked_bits) - 1);
-
-        const uint32_t tlb_page_num = tlb_entry >> (FRAME_NUM_BITS + 1);
-
-        // TLB hit
-        if (tlb_page_num == page_number) {
-            frame_number = (tlb_entry >> 1) & ((1 << FRAME_NUM_BITS) - 1);
-
-            // Update TLB
-            tlb_last_access[i] = *tlb_counter;
-
-            // Print execution transcript and return
-            const uint32_t physical_address =
-                frame_number << OFFSET_BITS | offset;
-            printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
-                   1, page_number, frame_number, physical_address);
-            return;
-        }
-
-        // For determining size of TLB later on
-        ++tlb_size;
+    if (tlb_lookup(tlb, page_number, &frame_number)) {
+        const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
+        printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
+                1, page_number, frame_number, physical_addr);
+        return;
+    } else {
+        printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
+            page_number);
     }
 
-    // 3. If TLB miss, identify the relevant page table entry
-    // Print the execution transcript
-    printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
-           page_number);
 
     // 4. Look up page entry
     const bool page_fault =
@@ -296,7 +259,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     // Case 1: Page fault and page was evicted (frame freed)
     if (page_fault && page_was_evicted) {
         // Flush TLB entry corresponding to evicted page
-        for (int i = 0; i < TLB_SIZE; i++) {
+        for (int i = 0; i < TLB_CAPACITY; i++) {
             uint32_t tlb_entry = tlb_entries[i];
 
             // Check if TLB entry is set
@@ -313,10 +276,10 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
             // If evicted page in TLB, flush it
             if (tlb_page_num == evicted_page) {
                 tlb_entries[i] = 0;
-                --tlb_size;
+                --tlb->size;
 
                 // Print execution transcript
-                printf("tlb-flush=%d,tlb-size=%d\n", evicted_page, tlb_size);
+                printf("tlb-flush=%d,tlb-size=%lu\n", evicted_page, tlb->size);
                 printf("tlb-remove=none,tlb-add=%d\n", page_number);
 
                 break;
@@ -328,7 +291,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
         int free_tlb_index = 0;
 
         // Try to find a free spot in the TLB
-        for (int i = 0; i < TLB_SIZE; ++i) {
+        for (int i = 0; i < TLB_CAPACITY; ++i) {
             if ((tlb_entries[i] & 1) == 0) {
                 free_tlb_index = i;
                 tlb_is_full = false;
@@ -340,7 +303,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
             // Note: Ensure free_tlb_index was initialized to 0
             unsigned long oldest_accessed = tlb_last_access[0];
 
-            for (int i = 0; i < TLB_SIZE; i++) {
+            for (int i = 0; i < TLB_CAPACITY; i++) {
                 if (tlb_last_access[i] < oldest_accessed) {
                     oldest_accessed = tlb_last_access[i];
                     free_tlb_index = i;
