@@ -23,4 +23,14 @@ bool handle_page_fault(
     return !page_allocated;
 }
 
+bool page_lookup(PTE *page_table, PageNumber page_number, FrameNumber *frame_number) {
+    PTE pte = page_table[page_number];
+    
+    if (is_page_fault(pte)) {
+        return false;
+    }
 
+    *frame_number = pte_frame_num(pte);
+
+    return true;
+}

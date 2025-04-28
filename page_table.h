@@ -1,4 +1,5 @@
 
+#include <stdbool.h>
 #include "mem_types.h"
 #include "queue.h"
 
@@ -8,6 +9,10 @@
  */
 inline PTE generate_pte(FrameNumber frame_number) {
     return (frame_number << 1) | 1;
+}
+
+inline FrameNumber pte_frame_num(PTE pte) {
+    return pte >> 1;
 }
 
 bool allocate_page_to_frame(PTE *page_table, bool *physical_mem, PTE page_number, FrameNumber *freed_frame);

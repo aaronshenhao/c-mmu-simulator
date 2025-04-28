@@ -62,7 +62,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    // Read the file
+    // Read the file=
     FILE *fp = fopen(filename, "r");
 
     // Check for errors
@@ -137,7 +137,7 @@ int main(int argc, char *argv[]) {
 }
 
 /*
- * Extracts the page number and offset.
+ * Extracts the page number and offset.=
  *
  *
  * Execution transcript:
@@ -183,24 +183,20 @@ void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
     Queue *queue = mmu->page_queue;
     uint32_t page_number;
     uint32_t offset;
+    FrameNumber frame_number = -1;
 
     // 1. Extract page number and offset
     parse_address(logical_addr, &page_number, &offset);
 
-    // 2. Identify the relevant page table entry
-    uint32_t pte = page_table[page_number];
-
-    // 3. Check for page fault
-    const bool page_fault = ((pte & 1) == 0);
+    // 2. Look up page entry
+    const bool page_fault =
+        !page_lookup(page_table, page_number, &frame_number);
 
     // a) If page fault, allocate page to free frame and update page table entry
-    FrameNumber frame_number = -1;
     if (page_fault) {
         PageNumber evicted_page;
         handle_page_fault(page_table, physical_mem, page_number, queue,
                           &frame_number, &evicted_page);
-    } else {
-        frame_number = pte >> 1;
     }
 
     // 4. Calculate frame number and physical address
@@ -231,7 +227,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     TLBCounter *tlb_counter = &(tlb->counter);
     uint32_t page_number;
     uint32_t offset;
-    bool page_fault = false;
+    FrameNumber frame_number = -1;
 
     // 1. Extract page number and offset
     parse_address(logical_addr, &page_number, &offset);
@@ -257,8 +253,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
 
         // TLB hit
         if (tlb_page_num == page_number) {
-            const uint32_t frame_number =
-                (tlb_entry >> 1) & ((1 << FRAME_NUM_BITS) - 1);
+            frame_number = (tlb_entry >> 1) & ((1 << FRAME_NUM_BITS) - 1);
 
             // Update TLB
             tlb_last_access[i] = *tlb_counter;
@@ -280,21 +275,17 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
            page_number);
 
-    uint32_t pte = page_table[page_number];
+    // 4. Look up page entry
+    const bool page_fault =
+        !page_lookup(page_table, page_number, &frame_number);
 
-    // 4. Check for page fault
-    page_fault = ((pte & 1) == 0);
+    PageNumber evicted_page = -1;
+    bool page_was_evicted;
 
     // a) If page fault, allocate page to free frame and update page table entry
-    PageNumber evicted_page = -1;
-    bool page_was_evicted = false;
-    FrameNumber frame_number = -1;
-
     if (page_fault) {
         page_was_evicted = handle_page_fault(page_table, physical_mem, page_number, queue,
-                              &frame_number, &evicted_page);
-    } else {
-        frame_number = pte >> 1;
+                               &frame_number, &evicted_page);
     }
 
     // 5. Calculate frame number and physical address

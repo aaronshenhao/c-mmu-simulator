@@ -2,7 +2,6 @@
 #define MEM_TYPES_H
 
 #include <stdint.h>
-#include <stdbool.h>
 
 // Address types
 typedef uint32_t LogicalAddr;
