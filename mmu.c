@@ -1,3 +1,7 @@
+/*
+ * See mmu.h for documentation.
+ */
+
 #include "mmu.h"
 #include "mem_defs.h"
 #include "mem_types.h"
@@ -39,10 +43,10 @@ void handle_page_fault(MMU *mmu, PageNumber page_number,
     TLB *tlb = mmu->tlb;
     Queue *queue = mmu->page_queue;
 
+    // a) Try to allocate a page into physical memory
     bool const page_allocated = allocate_page_to_frame(
         page_table, physical_mem, page_number, frame_number);
 
-    // a) Try to allocate a page into physical memory
     // b) If no free frame, free one according to FIFO algorithm
     if (!page_allocated) {
         const PageNumber evicted_page = evict_page_with_fifo(

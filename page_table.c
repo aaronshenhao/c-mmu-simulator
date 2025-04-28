@@ -3,13 +3,6 @@
 #include "mem_types.h"
 #include "page_table.h"
 
-/*
- * Tries to allocate a page into the first free frame in physical memory.
- *
- * If successful, will set the freed_frame pointer to the value of the freed frame.
- *
- * @return True if successful, false if no free frames.
- */
 bool allocate_page_to_frame(PTE *page_table, bool *physical_mem, PTE page_number, FrameNumber *freed_frame) {
     for (int i = 0; i < N_FRAMES; i++) {
         if (!physical_mem[i]) {

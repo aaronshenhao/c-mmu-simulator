@@ -7,6 +7,15 @@
 #define LOGICAL_ADDR_MASK ((1 << (PAGE_NUM_BITS + OFFSET_BITS)) - 1)
 #define OFFSET_MASK ((1 << OFFSET_BITS) - 1)
 
+/**
+ * A struct that represents the memory management unit.
+ *
+ * Contains optional references to a page queue (used by FIFO eviction algorithm)
+ * or TLB.
+ *
+ * The page table consists of page table entries, while the physical memory only
+ * checks whether or not the frame has been allocated.
+ */
 typedef struct {
     PTE page_table[N_PAGES];
     bool physical_mem[N_FRAMES];
@@ -14,9 +23,31 @@ typedef struct {
     TLB *tlb;
 } MMU;
 
+/**
+ * Initializes the MMU with a queue for page eviction,
+ * or TLB to simulate TLB lookups.
+ *
+ * @param with_queue[in] A bool specifying whether to initialize a page queue.
+ * @param with_tlb[in]   A bool specifying whether to initialize a TLB.
+ */
 MMU *mmu_init(bool with_queue, bool with_tlb);
+
+/**
+ * Destroys the MMU and frees memory.
+ *
+ * @param[in] mmu A pointer to the MMU struct.
+ */
 void mmu_destroy(MMU *mmu);
 
+/**
+ * Handles a page fault by inserting the page into a free frame,
+ * or frees a frame according to the FIFO page eviction algorithm
+ * before adding it.
+ *
+ * @param[in]  mmu          A pointer to the MMU struct.
+ * @param[in]  page_number  The page number.
+ * @param[out] frame_number The frame number that the page was allocated to.
+ */
 void handle_page_fault(
     MMU *mmu,
     PageNumber page_number,

@@ -5,7 +5,7 @@
 #define N_FRAMES 256
 #define TLB_CAPACITY 32
 
-// PTE variables (make sure can fit into 32 bits)
+// PTE and address variables (make sure can fit into 32 bits)
 #define OFFSET_BITS 12
 #define PAGE_NUM_BITS 10
 

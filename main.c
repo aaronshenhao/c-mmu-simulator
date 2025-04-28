@@ -73,8 +73,6 @@ int main(int argc, char *argv[]) {
     char *end_ptr; // Used by strtol
 
     // Initialize MMU
-    // TODO: Separate out into init function
-    // Set page table present bit to 0, physical mem entries to false
     MMU *mmu = NULL;
 
     void (*task_func)(LogicalAddr logical_addr, MMU *mmu) = translate_address;
@@ -96,12 +94,8 @@ int main(int argc, char *argv[]) {
     while (fgets(buffer, sizeof(buffer), fp) != NULL) {
         line_num++;
 
-        // TODO: Check for blank, malformed or negative inputs
-        // Edge cases: negative inputs, non-digits, blank input, line longer
-        // than MAX_LINE_LENGTH stroul size
-
         // Convert line to long number
-        const uint32_t logical_addr = strtoul(buffer, &end_ptr, 10);
+        const uint32_t logical_addr = strtoull(buffer, &end_ptr, 10);
 
         // Check if conversion was successful
         if (errno == ERANGE) {

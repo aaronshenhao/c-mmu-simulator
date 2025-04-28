@@ -1,3 +1,7 @@
+/*
+ * See tlb.h for documentation.
+ */
+
 #include "mem_types.h"
 #include "tlb.h"
 #include <stdbool.h>
