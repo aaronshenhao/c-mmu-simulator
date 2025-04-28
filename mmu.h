@@ -4,6 +4,9 @@
 #include "tlb.h"
 #include "queue.h"
 
+#define LOGICAL_ADDR_MASK ((1 << (PAGE_NUM_BITS + OFFSET_BITS)) - 1)
+#define OFFSET_MASK ((1 << OFFSET_BITS) - 1)
+
 typedef struct {
     PTE page_table[N_PAGES];
     bool physical_mem[N_FRAMES];
@@ -61,4 +64,12 @@ inline PhysicalAddr calculate_physical_address(FrameNumber frame_number,
  */
 inline bool is_page_fault(PTE pte) {
     return (pte & 1) == 0;    
+}
+
+inline Offset calculate_offset(LogicalAddr logical_addr) {
+    return logical_addr & OFFSET_MASK;
+}
+
+inline PageNumber calculate_laddr_page_num(LogicalAddr logical_addr) {
+    return (logical_addr & LOGICAL_ADDR_MASK) >> OFFSET_BITS;
 }

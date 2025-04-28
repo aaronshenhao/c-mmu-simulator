@@ -81,13 +81,9 @@ bool page_lookup(PTE *page_table, PageNumber page_number,
  */
 void parse_address(LogicalAddr logical_addr, PageNumber *page_number,
                    Offset *offset) {
-    // Mask the unused bits
-    const LogicalAddr masked_bits = OFFSET_BITS + PAGE_NUM_BITS;
-    const LogicalAddr masked_addr = logical_addr & ((1 << masked_bits) - 1);
-
     // Get the page number and offset
-    *page_number = masked_addr >> OFFSET_BITS;
-    *offset = masked_addr & ((1 << OFFSET_BITS) - 1);
+    *page_number = calculate_laddr_page_num(logical_addr);
+    *offset = calculate_offset(logical_addr);
 
     // Print execution transcript
     printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr,
