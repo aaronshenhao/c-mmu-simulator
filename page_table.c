@@ -39,11 +39,11 @@ PageNumber evict_page_with_fifo(PTE *page_table, bool *physical_mem, Queue *queu
 
     // Create new PTE and update page table (toggle present bit on evicted page)
     const PTE pte = page_table[evicted_page];
-    page_table[evicted_page] = pte & ~1;
+    page_table[evicted_page] = pte_mark_absent(pte);
     page_table[page_number] = pte;
 
     // Set the frame number
-    *freed_frame = pte >> 1;
+    *freed_frame = pte_frame_num(pte);
 
     // Print eviction execution transcript
     printf("evicted-page=%d,freed-frame=%d\n", evicted_page, *freed_frame);

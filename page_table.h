@@ -15,5 +15,10 @@ inline FrameNumber pte_frame_num(PTE pte) {
     return pte >> 1;
 }
 
+// Unsets the present bit
+inline FrameNumber pte_mark_absent(PTE pte) {
+    return pte & ~1;
+}
+
 bool allocate_page_to_frame(PTE *page_table, bool *physical_mem, PTE page_number, FrameNumber *freed_frame);
 PageNumber evict_page_with_fifo(PTE *page_table, bool *physical_mem, Queue *queue, PTE page_number, FrameNumber *freed_frame);
