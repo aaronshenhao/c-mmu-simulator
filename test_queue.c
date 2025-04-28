@@ -8,11 +8,9 @@ void print_queue(Queue *queue);
 int main() {
     printf("Entered main.\n");
     // Create a new queue
-    Queue queue;
-    PageNumber buffer[5];
+    Queue queue = *queue_init(5);
 
     printf("Tring to initialize.\n");
-    queue_init(&queue, buffer, 5);
 
     // Insert some items
     printf("Starting enqueue.\n");

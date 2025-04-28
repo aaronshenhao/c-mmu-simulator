@@ -11,14 +11,12 @@
 #include "mem_types.h"
 #include "mmu.h"
 #include "page_table.h"
-#include "queue.h"
 
 inline PhysicalAddr calculate_physical_address(FrameNumber frame_number,
                                                Offset offset);
 
 void do_task_1(LogicalAddr logical_addr, MMU *mmu);
-void translate_address2(LogicalAddr logical_addr, MMU *mmu);
-void translate_address3(LogicalAddr logical_addr, MMU *mmu);
+void translate_address(LogicalAddr logical_addr, MMU *mmu);
 
 int main(int argc, char *argv[]) {
 
@@ -77,32 +75,18 @@ int main(int argc, char *argv[]) {
     // Initialize MMU
     // TODO: Separate out into init function
     // Set page table present bit to 0, physical mem entries to false
-    MMU mmu = {0};
-    TLB tlb = {0};
-    Queue page_queue;
+    MMU *mmu = NULL;
 
-    mmu.page_queue = &page_queue;
-    mmu.tlb = &tlb;
-
-    // Initialize TLB and Queue
-    PageNumber queue_buffer[N_FRAMES];
-    queue_init(mmu.page_queue, queue_buffer, N_FRAMES);
-
-    // Initialize TLB (assumes MMU struct already zeroed)
-    for (int i = 0; i < TLB_CAPACITY; i++) {
-        mmu.tlb->last_access[i] = TLB_COUNTER_MAX;
-    }
-
-    void (*task_func)(LogicalAddr logical_addr, MMU *mmu);
+    void (*task_func)(LogicalAddr logical_addr, MMU *mmu) = translate_address;
 
     if (strcmp(task, "task1") == 0) {
         task_func = do_task_1;
     } else if (strcmp(task, "task2") == 0) {
-        task_func = translate_address2;
+        mmu = mmu_init(false, false);
     } else if (strcmp(task, "task3") == 0) {
-        task_func = translate_address2;
+        mmu = mmu_init(true, false);
     } else if (strcmp(task, "task4") == 0) {
-        task_func = translate_address3;
+        mmu = mmu_init(true, true);
     } else {
         fprintf(stderr, "Task %s is not recognized.\n", task);
         return 1;
@@ -126,10 +110,11 @@ int main(int argc, char *argv[]) {
             return 1;
         }
 
-        task_func(logical_addr, &mmu);
+        task_func(logical_addr, mmu);
     }
 
     fclose(fp);
+    mmu_destroy(mmu);
 
     return 0;
 }
@@ -149,43 +134,8 @@ void do_task_1(LogicalAddr logical_addr, MMU *mmu) {
  * evicted-page=<epage>,freed-frame=<fframe>
  * page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
  */
-void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
+void translate_address(LogicalAddr logical_addr, MMU *mmu) {
     PTE *page_table = mmu->page_table;
-    uint32_t page_number;
-    uint32_t offset;
-    FrameNumber frame_number = -1;
-
-    // 1. Extract page number and offset
-    parse_address(logical_addr, &page_number, &offset);
-
-    // 2. Look up page entry
-    const bool page_fault =
-        !page_lookup(page_table, page_number, &frame_number);
-
-    // a) If page fault, allocate page to free frame and update page table entry
-    if (page_fault) {
-        handle_page_fault(mmu, page_number, &frame_number);
-    }
-
-    // 4. Calculate frame number and physical address
-    const uint32_t physical_addr = calculate_physical_address(frame_number, offset);
-
-    // 5. Print execution transcript
-    printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
-           page_number, page_fault, frame_number, physical_addr);
-}
-
-/*
- * Converts the logical address to a physical address. Allocates frames as
- * required.
- *
- * Execution transcript:
- * evicted-page=<epage>,freed-frame=<fframe>
- * page-number=<pnumber>,page-fault=<pfault>,frame-number=<fnumber>,physical-address=<paddress>
- */
-void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
-    PTE *page_table = mmu->page_table;
-
     TLB *tlb = mmu->tlb;
     uint32_t page_number;
     uint32_t offset;
@@ -195,14 +145,16 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     parse_address(logical_addr, &page_number, &offset);
 
     // 2. Look for valid entry in TLB
-    if (tlb_lookup(tlb, page_number, &frame_number)) {
-        const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
-        printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
-                1, page_number, frame_number, physical_addr);
-        return;
-    } else {
-        printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
-            page_number);
+    if (tlb) {
+        if (tlb_lookup(tlb, page_number, &frame_number)) {
+            const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
+            printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
+                    1, page_number, frame_number, physical_addr);
+            return;
+        } else {
+            printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
+                page_number);
+        }
     }
 
 
@@ -217,7 +169,9 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     }
 
     // 5. Update TLB according to LRU policy
-    tlb_update(tlb, page_number, frame_number);
+    if (tlb) {
+        tlb_update(tlb, page_number, frame_number);
+    }
     // 6. Print execution transcript
 
     const uint32_t physical_addr =

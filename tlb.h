@@ -11,6 +11,8 @@ typedef struct {
     size_t size;
 } TLB;
 
+TLB *tlb_init();
+void tlb_destroy(TLB *tlb);
 bool tlb_lookup(TLB *tlb, PageNumber page_number, FrameNumber *frame_number);
 void tlb_update(TLB *tlb, PageNumber page_number, FrameNumber frame_number);
 bool tlb_flush(TLB *tlb, PageNumber page_to_evict);

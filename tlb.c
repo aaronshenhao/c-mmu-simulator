@@ -2,6 +2,19 @@
 #include "tlb.h"
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+TLB *tlb_init() {
+    TLB *tlb = (TLB *)calloc(1, sizeof(TLB));
+
+    return tlb;
+}
+
+void tlb_destroy(TLB *tlb) {
+    if (tlb) {
+        free(tlb);
+    }
+}
 
 bool tlb_lookup(TLB *tlb, PageNumber page_number, FrameNumber *frame_number) {
     TLBEntry *tlb_entries = tlb->entries;
@@ -24,13 +37,11 @@ bool tlb_lookup(TLB *tlb, PageNumber page_number, FrameNumber *frame_number) {
             tlb_last_access[i] = *tlb_counter;
 
             tlb_hit = true;
-
             break;
         }
     }
 
     return tlb_hit;
-
 }
 
 void tlb_update(TLB *tlb, PageNumber page_number, FrameNumber frame_number) {
@@ -85,7 +96,7 @@ bool tlb_find_spot(TLB *tlb, TLBIndex *index) {
 
     // Try to find a free spot in the TLB
     for (int i = 0; i < TLB_CAPACITY; ++i) {
-        if ((tlb_entries[i] & 1) == 0) {
+        if (!tlb_is_valid(tlb_entries[i])) {
             *index = i;
             return true;
         }

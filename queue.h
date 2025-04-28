@@ -13,7 +13,8 @@ typedef struct {
     size_t capacity; // Maximum items (buffer size)
 } Queue;
 
-bool queue_init(Queue *queue, PageNumber *buffer, size_t capacity);
+Queue *queue_init(size_t capacity);
+void queue_destroy(Queue *queue);
 bool queue_enqueue(Queue *queue, PageNumber item);
 bool queue_dequeue(Queue *queue, PageNumber *item);
 bool queue_is_empty(Queue *queue);

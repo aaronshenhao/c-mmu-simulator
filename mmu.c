@@ -1,7 +1,36 @@
 #include "mmu.h"
+#include "mem_defs.h"
 #include "mem_types.h"
 #include "page_table.h"
 #include <stdio.h>
+#include <stdbool.h>
+#include <stdlib.h>
+
+MMU *mmu_init(bool with_queue, bool with_TLB) {
+    // Initialize every element to 0 (pointers to NULL)
+    MMU *mmu = (MMU *)calloc(1, sizeof(MMU));
+
+    // Initialize queue
+    if (with_queue) {
+        mmu->page_queue = queue_init(N_PAGES);
+    }
+
+    // Initialize TLB (assumes MMU struct already zeroed)
+    if (with_TLB) {
+        mmu->tlb = tlb_init();
+
+    }
+
+    return mmu;
+}
+
+void mmu_destroy(MMU *mmu) {
+    if (mmu) {
+        queue_destroy(mmu->page_queue);
+        tlb_destroy(mmu->tlb);
+        free(mmu);
+    }
+}
 
 void handle_page_fault(MMU *mmu, PageNumber page_number,
                        FrameNumber *frame_number) {
@@ -25,7 +54,9 @@ void handle_page_fault(MMU *mmu, PageNumber page_number,
     }
 
     // Add page number to FIFO queue
-    queue_enqueue(queue, page_number);
+    if (queue) {
+        queue_enqueue(queue, page_number);
+    }
 }
 
 bool page_lookup(PTE *page_table, PageNumber page_number,
@@ -42,7 +73,7 @@ bool page_lookup(PTE *page_table, PageNumber page_number,
 }
 
 /*
- * Extracts the page number and offset.=
+ * Extracts the page number and offset.
  *
  *
  * Execution transcript:

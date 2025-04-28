@@ -11,6 +11,9 @@ typedef struct {
     TLB *tlb;
 } MMU;
 
+MMU *mmu_init(bool with_queue, bool with_tlb);
+void mmu_destroy(MMU *mmu);
+
 void handle_page_fault(
     MMU *mmu,
     PageNumber page_number,

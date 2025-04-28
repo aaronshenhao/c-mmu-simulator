@@ -9,24 +9,29 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include "queue.h"
+#include "mem_types.h"
 
 /*
 * Initializes the given queue, given an initialized buffer array.
 *
 * Returns true on success, false on error.
 */
-bool queue_init(Queue *queue, PageNumber *buffer, size_t capacity) {
-    // Validate arguments
-    if (!queue || !buffer || capacity <= 0) {
-        return false;
-    }
-
-    queue->buffer = buffer;
+Queue *queue_init(size_t capacity) {
+    Queue *queue = (Queue *)calloc(1, sizeof(Queue));
+    queue->buffer = (PageNumber *)calloc(1, sizeof(PageNumber)*capacity);
     queue->head = 0;
     queue->tail = 0; // Where we'll write to
     queue->size = 0;
     queue->capacity = capacity;
-    return true;
+
+    return queue;
+}
+
+void queue_destroy(Queue *queue) {
+    if (queue) {
+        free(queue->buffer);
+        free(queue);
+    }        
 }
 
 /*

@@ -1,3 +1,5 @@
+#include <limits.h>
+
 // MMU variables
 #define N_PAGES 1024
 #define N_FRAMES 256
