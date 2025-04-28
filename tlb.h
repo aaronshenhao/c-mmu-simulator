@@ -83,9 +83,6 @@ void tlb_update(TLB *tlb, PageNumber page_number, FrameNumber frame_number);
  */
 bool tlb_flush(TLB *tlb, PageNumber page_to_evict);
 
-bool tlb_find_spot(TLB *tlb, TLBIndex *index);
-
-
 /**
  * Create a TLB entry, given the page number and frame number.
  *
@@ -131,5 +128,45 @@ inline PageNumber tlb_frame_num(TLBEntry tlb_entry) {
 inline bool tlb_is_valid(TLBEntry tlb_entry) {
     return tlb_entry & 1;
 }
+
+/**
+ * Tries to create a TLB entry for the given page and frame number in the
+ * first free TLB entry.
+ *
+ * @param tlb[in, out]     The TLB to add an entry to.
+ * @param page_number[in]  The page number to create a TLB entry for.
+ * @param frame_number[in] The frame number associated with the page.
+ *
+ * @return true if an free slot was found, false otherwise.
+ */
+bool tlb_allocate(TLB *tlb, PageNumber page_number, FrameNumber frame_number);
+
+/**
+ * Frees the oldest entry in the TLB using the LRU policy, then creates a new
+ * TLB entry in the freed slot for the given page and frame number.
+ *
+ * @param tlb[in, out]     The TLB to add an entry to.
+ * @param page_number[in]  The page number to create a TLB entry for.
+ * @param frame_number[in] The frame number associated with the page.
+ */
+void tlb_evict_and_allocate(TLB *tlb, PageNumber page_number, FrameNumber frame_number);
+
+/**
+ * Creates a new TLB entry and writes it to the specified slot in the TLB.
+ *
+ * @param tlb[in, out]     The TLB to add an entry to.
+ * @param write_idx[in]    The index of the TLB slot to write to.
+ * @param page_number[in]  The page number to create a TLB entry for.
+ * @param frame_number[in] The frame number associated with the page.
+ */
+void tlb_write(TLB *tlb, TLBIndex write_idx, PageNumber page_number, FrameNumber frame_number);
+
+/**
+ * Removes the TLB entry at del_idx.
+ *
+ * @param tlb[in, out] The TLB to modify.
+ * @param del_idx[in]  The index of the TLB slot to delete.
+ */
+void tlb_remove(TLB *tlb, TLBIndex del_idx);
 
 #endif
