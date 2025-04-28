@@ -1,3 +1,4 @@
+#include "mem_types.h"
 #include "queue.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,7 +9,7 @@ int main() {
     printf("Entered main.\n");
     // Create a new queue
     Queue queue;
-    QueueItem buffer[5];
+    PageNumber buffer[5];
 
     printf("Tring to initialize.\n");
     queue_init(&queue, buffer, 5);
@@ -23,7 +24,7 @@ int main() {
     queue_enqueue(&queue, 6);
     print_queue(&queue);
 
-    QueueItem item;
+    PageNumber item;
     queue_dequeue(&queue, &item);
     queue_enqueue(&queue, 7);
     print_queue(&queue);

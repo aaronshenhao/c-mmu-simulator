@@ -3,6 +3,7 @@
 
 #include "mem_types.h"
 #include <stddef.h>
+#include <stdbool.h>
 
 typedef struct {
     PageNumber *buffer; // Buffer array
