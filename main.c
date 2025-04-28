@@ -195,8 +195,7 @@ void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
     }
 
     // 4. Calculate frame number and physical address
-    const uint32_t physical_addr =
-        calculate_physical_address(frame_number, offset);
+    const uint32_t physical_addr = calculate_physical_address(frame_number, offset);
 
     // 5. Print execution transcript
     printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
@@ -243,7 +242,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
         !page_lookup(page_table, page_number, &frame_number);
 
     PageNumber evicted_page = -1;
-    bool page_was_evicted;
+    bool page_was_evicted = false;
 
     // a) If page fault, allocate page to free frame and update page table entry
     if (page_fault) {
@@ -257,38 +256,15 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
 
     // Update the TLB after TLB miss
     // Case 1: Page fault and page was evicted (frame freed)
-    if (page_fault && page_was_evicted) {
-        // Flush TLB entry corresponding to evicted page
-        for (int i = 0; i < TLB_CAPACITY; i++) {
-            uint32_t tlb_entry = tlb_entries[i];
+    TLBIndex free_tlb_index = 0;
 
-            // Check if TLB entry is set
-            if ((tlb_entry & 1) == 0) {
-                continue;
-            }
+    if (page_was_evicted) {
+        tlb_flush(tlb, evicted_page, &free_tlb_index);
+        printf("tlb-remove=none,tlb-add=%d\n", page_number);
 
-            // Optional: Mask unused bits (if dirty bits possible)
-            const int masked_bits = PAGE_NUM_BITS + FRAME_NUM_BITS + 1;
-            tlb_entry = tlb_entry & ((1 << masked_bits) - 1);
-
-            uint32_t tlb_page_num = tlb_entry >> (FRAME_NUM_BITS + 1);
-
-            // If evicted page in TLB, flush it
-            if (tlb_page_num == evicted_page) {
-                tlb_entries[i] = 0;
-                --tlb->size;
-
-                // Print execution transcript
-                printf("tlb-flush=%d,tlb-size=%lu\n", evicted_page, tlb->size);
-                printf("tlb-remove=none,tlb-add=%d\n", page_number);
-
-                break;
-            }
-        }
-        // Case 2: Page was accessed or allocated in free frame after page fault
+// Case 2: Page was accessed or allocated in free frame after page fault
     } else {
         bool tlb_is_full = true;
-        int free_tlb_index = 0;
 
         // Try to find a free spot in the TLB
         for (int i = 0; i < TLB_CAPACITY; ++i) {
@@ -323,14 +299,15 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
         } else {
             printf("tlb-remove=none,tlb-add=%d\n", page_number);
         }
-
-        // Create TLB entry
-        uint32_t tlb_entry =
-            (page_number << (FRAME_NUM_BITS + 1)) | (frame_number << 1) | 1;
-
-        tlb_entries[free_tlb_index] = tlb_entry;
-        tlb_last_access[free_tlb_index] = *tlb_counter;
     }
+
+    // Create TLB entry
+    uint32_t tlb_entry =
+        (page_number << (FRAME_NUM_BITS + 1)) | (frame_number << 1) | 1;
+
+    tlb_entries[free_tlb_index] = tlb_entry;
+    tlb_last_access[free_tlb_index] = *tlb_counter;
+
 
     // 6. Print execution transcript
     printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",

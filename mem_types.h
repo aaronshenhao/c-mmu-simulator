@@ -16,6 +16,7 @@ typedef uint32_t Offset;
 typedef uint32_t PTE;
 
 // TLB types
+typedef unsigned int TLBIndex;
 typedef uint32_t TLBEntry;
 typedef unsigned long TLBCounter;
 
