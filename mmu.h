@@ -11,13 +11,10 @@ typedef struct {
     TLB *tlb;
 } MMU;
 
-bool handle_page_fault(
-    PTE *page_table,
-    bool *physical_mem,
+void handle_page_fault(
+    MMU *mmu,
     PageNumber page_number,
-    Queue *queue,
-    FrameNumber *frame_number,
-    PageNumber *evicted_page
+    FrameNumber *frame_number
 );
 
 /**

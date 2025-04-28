@@ -13,27 +13,12 @@ bool tlb_lookup(TLB *tlb, PageNumber page_number, FrameNumber *frame_number) {
     *tlb_counter = *tlb_counter + 1;
 
     // 2. Look for TLB entry
-    int tlb_size = 0;
     for (int i = 0; i < TLB_CAPACITY; i++) {
         TLBEntry tlb_entry = tlb_entries[i];
 
-        // Check if TLB entry is set
-        if ((tlb_entry & 1) == 0) {
-            continue;
-        }
-
-        // For updating size of TLB
-        ++tlb_size;
-
-        // Optional: Mask unused bits (if dirty bits possible)
-        const int masked_bits = PAGE_NUM_BITS + FRAME_NUM_BITS + 1;
-        tlb_entry = tlb_entry & ((1 << masked_bits) - 1);
-
-        const uint32_t tlb_page_num = tlb_entry >> (FRAME_NUM_BITS + 1);
-
         // TLB hit
-        if (tlb_page_num == page_number) {
-            *frame_number = (tlb_entry >> 1) & ((1 << FRAME_NUM_BITS) - 1);
+        if (tlb_is_valid(tlb_entry) && (tlb_page_num(tlb_entry) == page_number)) {
+            *frame_number = tlb_frame_num(tlb_entry);
 
             // Update TLB
             tlb_last_access[i] = *tlb_counter;
@@ -44,37 +29,42 @@ bool tlb_lookup(TLB *tlb, PageNumber page_number, FrameNumber *frame_number) {
         }
     }
 
-    // Set the TLB size
-    tlb->size = tlb_size;
-
     return tlb_hit;
 
 }
 
-bool tlb_flush(TLB *tlb, PageNumber page_to_evict, TLBIndex *flushed_index) {
+void tlb_update(TLB *tlb, PageNumber page_number, FrameNumber frame_number) {
+    TLBEntry *tlb_entries = tlb->entries;
+    TLBCounter *tlb_last_access = tlb->last_access;
+
+    TLBIndex tlb_write_index;
+    bool tlb_requires_lru_eviction = !tlb_find_spot(tlb, &tlb_write_index);
+    uint32_t tlb_evicted_page = tlb_page_num(tlb_entries[tlb_write_index]);
+
+    // Create TLB entry
+    tlb_entries[tlb_write_index] = tlb_create_entry(page_number, frame_number);
+    tlb_last_access[tlb_write_index] = tlb->counter;
+
+    if (tlb_requires_lru_eviction) {
+        printf("tlb-remove=%d,tlb-add=%d\n", tlb_evicted_page, page_number);
+    } else {
+        printf("tlb-remove=none,tlb-add=%d\n", page_number);
+        ++tlb->size;
+    }
+
+}
+
+bool tlb_flush(TLB *tlb, PageNumber page_to_evict) {
     TLBEntry *tlb_entries = tlb->entries;
 
     // Flush TLB entry corresponding to evicted page
     for (int i = 0; i < TLB_CAPACITY; i++) {
         uint32_t tlb_entry = tlb_entries[i];
 
-        // Check if TLB entry is set
-        if ((tlb_entry & 1) == 0) {
-            continue;
-        }
-
-        // Optional: Mask unused bits (if dirty bits possible)
-        const int masked_bits = PAGE_NUM_BITS + FRAME_NUM_BITS + 1;
-        tlb_entry = tlb_entry & ((1 << masked_bits) - 1);
-
-        uint32_t tlb_page_num = tlb_entry >> (FRAME_NUM_BITS + 1);
-
         // If evicted page in TLB, flush it
-        if (tlb_page_num == page_to_evict) {
+        if (tlb_is_valid(tlb_entry) && (tlb_page_num(tlb_entry) == page_to_evict)) {
             tlb_entries[i] = 0;
             --tlb->size;
-
-            *flushed_index = i;
 
             // Print execution transcript
             printf("tlb-flush=%d,tlb-size=%lu\n", page_to_evict, tlb->size);
@@ -82,5 +72,36 @@ bool tlb_flush(TLB *tlb, PageNumber page_to_evict, TLBIndex *flushed_index) {
         }
     }
 
+    return false;
+}
+
+/**
+* Identifies a free spot in the TLB. If there are none, returns
+* the oldest candidate as defined by the LRU policy.
+*/
+bool tlb_find_spot(TLB *tlb, TLBIndex *index) {
+    TLBEntry *tlb_entries = tlb->entries;
+    TLBCounter *tlb_last_access = tlb->last_access;
+
+    // Try to find a free spot in the TLB
+    for (int i = 0; i < TLB_CAPACITY; ++i) {
+        if ((tlb_entries[i] & 1) == 0) {
+            *index = i;
+            return true;
+        }
+    }
+
+    // If no spots, find an index to evict according to LRU policy
+    TLBIndex oldest_index = 0;
+    unsigned long oldest_accessed = tlb_last_access[0];
+
+    for (int i = 1; i < TLB_CAPACITY; i++) {
+        if (tlb_last_access[i] < oldest_accessed) {
+            oldest_accessed = tlb_last_access[i];
+            oldest_index = i;
+        }
+    }
+
+    *index = oldest_index;
     return false;
 }

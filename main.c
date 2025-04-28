@@ -174,8 +174,6 @@ void do_task_1(LogicalAddr logical_addr, MMU *mmu) {
  */
 void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
     PTE *page_table = mmu->page_table;
-    bool *physical_mem = mmu->physical_mem;
-    Queue *queue = mmu->page_queue;
     uint32_t page_number;
     uint32_t offset;
     FrameNumber frame_number = -1;
@@ -189,9 +187,7 @@ void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
 
     // a) If page fault, allocate page to free frame and update page table entry
     if (page_fault) {
-        PageNumber evicted_page;
-        handle_page_fault(page_table, physical_mem, page_number, queue,
-                          &frame_number, &evicted_page);
+        handle_page_fault(mmu, page_number, &frame_number);
     }
 
     // 4. Calculate frame number and physical address
@@ -212,13 +208,8 @@ void translate_address2(LogicalAddr logical_addr, MMU *mmu) {
  */
 void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     PTE *page_table = mmu->page_table;
-    bool *physical_mem = mmu->physical_mem;
-    Queue *queue = mmu->page_queue;
 
     TLB *tlb = mmu->tlb;
-    TLBEntry *tlb_entries = tlb->entries;
-    TLBCounter *tlb_last_access = tlb->last_access;
-    TLBCounter *tlb_counter = &(tlb->counter);
     uint32_t page_number;
     uint32_t offset;
     FrameNumber frame_number = -1;
@@ -226,6 +217,7 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     // 1. Extract page number and offset
     parse_address(logical_addr, &page_number, &offset);
 
+    // 2. Look for valid entry in TLB
     if (tlb_lookup(tlb, page_number, &frame_number)) {
         const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
         printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
@@ -237,79 +229,23 @@ void translate_address3(LogicalAddr logical_addr, MMU *mmu) {
     }
 
 
-    // 4. Look up page entry
+    // 3. Look up page entry
     const bool page_fault =
         !page_lookup(page_table, page_number, &frame_number);
 
-    PageNumber evicted_page = -1;
-    bool page_was_evicted = false;
 
-    // a) If page fault, allocate page to free frame and update page table entry
+    // 4.  Handle page fault
     if (page_fault) {
-        page_was_evicted = handle_page_fault(page_table, physical_mem, page_number, queue,
-                               &frame_number, &evicted_page);
+        handle_page_fault(mmu, page_number, &frame_number);
     }
 
-    // 5. Calculate frame number and physical address
+    // 5. Update TLB according to LRU policy
+    tlb_update(tlb, page_number, frame_number);
+    // 6. Print execution transcript
+
     const uint32_t physical_addr =
         calculate_physical_address(frame_number, offset);
 
-    // Update the TLB after TLB miss
-    // Case 1: Page fault and page was evicted (frame freed)
-    TLBIndex free_tlb_index = 0;
-
-    if (page_was_evicted) {
-        tlb_flush(tlb, evicted_page, &free_tlb_index);
-        printf("tlb-remove=none,tlb-add=%d\n", page_number);
-
-// Case 2: Page was accessed or allocated in free frame after page fault
-    } else {
-        bool tlb_is_full = true;
-
-        // Try to find a free spot in the TLB
-        for (int i = 0; i < TLB_CAPACITY; ++i) {
-            if ((tlb_entries[i] & 1) == 0) {
-                free_tlb_index = i;
-                tlb_is_full = false;
-            }
-        }
-
-        // If no spots, evict an entry according to LRU policy
-        if (tlb_is_full) {
-            // Note: Ensure free_tlb_index was initialized to 0
-            unsigned long oldest_accessed = tlb_last_access[0];
-
-            for (int i = 0; i < TLB_CAPACITY; i++) {
-                if (tlb_last_access[i] < oldest_accessed) {
-                    oldest_accessed = tlb_last_access[i];
-                    free_tlb_index = i;
-                }
-            }
-
-            // Get page number of evicted entry (for execution transcript)
-            uint32_t evicted_entry = tlb_entries[free_tlb_index];
-
-            // Optional: Mask unused bits (if dirty bits possible)
-            const int masked_bits = PAGE_NUM_BITS + FRAME_NUM_BITS + 1;
-            evicted_entry = evicted_entry & ((1 << masked_bits) - 1);
-
-            uint32_t tlb_evicted_page = evicted_entry >> (FRAME_NUM_BITS + 1);
-
-            printf("tlb-remove=%d,tlb-add=%d\n", tlb_evicted_page, page_number);
-        } else {
-            printf("tlb-remove=none,tlb-add=%d\n", page_number);
-        }
-    }
-
-    // Create TLB entry
-    uint32_t tlb_entry =
-        (page_number << (FRAME_NUM_BITS + 1)) | (frame_number << 1) | 1;
-
-    tlb_entries[free_tlb_index] = tlb_entry;
-    tlb_last_access[free_tlb_index] = *tlb_counter;
-
-
-    // 6. Print execution transcript
     printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
            page_number, page_fault, frame_number, physical_addr);
 }
