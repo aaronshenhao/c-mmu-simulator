@@ -89,3 +89,49 @@ void parse_address(LogicalAddr logical_addr, PageNumber *page_number,
     printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr,
            *page_number, *offset);
 }
+
+void translate_address(MMU *mmu, LogicalAddr logical_addr) {
+    PTE *page_table = mmu->page_table;
+    TLB *tlb = mmu->tlb;
+    PageNumber page_number;
+    Offset offset;
+    FrameNumber frame_number = -1;
+
+    // 1. Extract page number and offset
+    parse_address(logical_addr, &page_number, &offset);
+
+    // 2. Look for valid entry in TLB
+    if (tlb) {
+        if (tlb_lookup(tlb, page_number, &frame_number)) {
+            const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
+
+            printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
+                    1, page_number, frame_number, physical_addr);
+            return;
+        } else {
+            printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
+                page_number);
+        }
+    }
+
+
+    // 3. Look up page entry
+    const bool page_fault = !page_lookup(page_table, page_number, &frame_number);
+
+
+    // 4. Handle page fault
+    if (page_fault) {
+        handle_page_fault(mmu, page_number, &frame_number);
+    }
+
+    // 5. Update TLB according to LRU policy
+    if (tlb) {
+        tlb_update(tlb, page_number, frame_number);
+    }
+
+    // 6. Print execution transcript
+    const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
+
+    printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
+           page_number, page_fault, frame_number, physical_addr);
+}

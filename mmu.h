@@ -38,7 +38,7 @@ MMU *mmu_init(bool with_queue, bool with_tlb);
 /**
  * Destroys the MMU and frees memory.
  *
- * @param[in] mmu A pointer to the MMU struct.
+ * @param[in] mmu A pointer to the MMU.
  */
 void mmu_destroy(MMU *mmu);
 
@@ -47,7 +47,7 @@ void mmu_destroy(MMU *mmu);
  * or frees a frame according to the FIFO page eviction algorithm
  * before adding it.
  *
- * @param[in]  mmu          A pointer to the MMU struct.
+ * @param[in]  mmu          A pointer to the MMU.
  * @param[in]  page_number  The page number.
  * @param[out] frame_number The frame number that the page was allocated to.
  */
@@ -56,6 +56,21 @@ void handle_page_fault(
     PageNumber page_number,
     FrameNumber *frame_number
 );
+
+/**
+ * Translate a logical address to a physical one, allocating pages into
+ * memory as required (simulated).
+ *
+ * If the MMU has a queue defined, will use a FIFO page eviction algorithm
+ * while maintaining a queue of recently added pages.
+ *
+ * If the MMU has a TLB defined, will use it to maintain a table of most
+ * recently used pages.
+ *
+ * @param[in]  mmu          A pointer to the MMU.
+ * @param[in]  page_number  The page number.
+ */
+void translate_address(MMU *mmu, LogicalAddr logical_addr);
 
 /**
  * Decomposes a logical address into the page number and offset.
