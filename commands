@@ -1,0 +1,62 @@
+# Visibility,Task,Weight,Name,Command,Output
+v,echo,,Visible Tests,,
+v,1,0.50,t1-spec,-f /cases/task1/spec.txt -t task1,/cases/task1/spec.out
+v,1,0.25,t1-mask,-f /cases/task1/spec-mask.txt -t task1,/cases/task1/spec-mask.out
+v,1,0.25,t1-bound,-f /cases/task1/bound.txt -t task1,/cases/task1/bound.out
+v,2,0.10,t2-spec,-f /cases/task1/spec.txt -t task2,/cases/task2/spec.out
+v,2,0.20,t2-mask,-f /cases/task1/spec-mask.txt -t task2,/cases/task2/spec-mask.out
+v,2,0.20,t2-bound,-f /cases/task1/bound.txt -t task2,/cases/task2/bound.out
+v,2,0.40,t2-same,-f /cases/task2/same.txt -t task2,/cases/task2/same.out
+v,2,0.30,t2-3page,-f /cases/task2/3page.txt -t task2,/cases/task2/3page.out
+v,2,0.40,t2-255,-f /cases/task2/255.txt -t task2,/cases/task2/255.out
+v,2,0.40,t2-255-more,-f /cases/task2/255-more.txt -t task2,/cases/task2/255-more.out
+v,3,0.50,t3-spec2,-f /cases/task3/spec2.txt -t task3,/cases/task3/spec2.out
+v,3,0.50,t3-512,-f /cases/task3/512.txt -t task3,/cases/task3/512.out
+v,3,0.50,t3-loop,-f /cases/task3/loop.txt -t task3,/cases/task3/loop.out
+v,4,0.40,t4-basic,-f /cases/task4/basic.txt -t task4,/cases/task4/basic.out
+v,4,0.50,t4-3page,-f /cases/task2/3page.txt -t task4,/cases/task4/3page.out
+v,4,0.60,t4-lru,-f /cases/task4/lru.txt -t task4,/cases/task4/lru.out
+v,4,0.50,t4-spec2,-f /cases/task3/spec2.txt -t task4,/cases/task4/spec2.out
+v,echo,,Valgrind,,
+v,v1,0,valgrind-task1,,,
+v,v3,0,valgrind-task3,,,
+h,echo,,Hidden Tests,,
+h,1,0.40,t1-bound2,-f /cases.hidden/task1/bound2.txt -t task1,/cases.hidden/task1/bound2.out
+h,1,0.30,t1-max,-f /cases.hidden/task1/max.txt -t task1,/cases.hidden/task1/max.out
+h,1,0.30,t1-rand-255,-f /cases.hidden/task1/rand-255.txt -t task1,/cases.hidden/task1/rand-255.out
+h,2,0.40,t2-same2,-f /cases.hidden/task2/same2.txt -t task2,/cases.hidden/task2/same2.out
+h,2,0.30,t2-3page-shuf,-f /cases.hidden/task2/3page-shuf.txt -t task2,/cases.hidden/task2/3page-shuf.out
+h,2,0.40,t2-256,-f /cases.hidden/task2/256.txt -t task2,/cases.hidden/task2/256.out
+h,2,0.40,t2-255-more-extended,-f /cases.hidden/task2/255-more-extended.txt -t task2,/cases.hidden/task2/255-more-extended.out
+h,2,0.25,t2-rand-255-nomask,-f /cases.hidden/task2/rand-255-nomask.txt -t task2,/cases.hidden/task2/rand-255-nomask.out
+h,2,0.25,t2-rand-fill,-f /cases.hidden/task2/rand-fill.txt -t task2,/cases.hidden/task2/rand-fill.out
+h,3,0.50,t3-spec2-extended,-f /cases.hidden/task3/spec2-extended.txt -t task3,/cases.hidden/task3/spec2-extended.out
+h,3,0.50,t3-1024,-f /cases.hidden/task3/1024.txt -t task3,/cases.hidden/task3/1024.out
+h,3,0.50,t3-513-repeat,-f /cases.hidden/task3/repeat-513.txt -t task3,/cases.hidden/task3/repeat-513.out
+h,4,0.20,t4-3page-shuf,-f /cases.hidden/task2/3page-shuf.txt -t task4,/cases.hidden/task4/3page-shuf.out
+h,4,0.30,t4-spec2-extended,-f /cases.hidden/task3/spec2-extended.txt -t task4,/cases.hidden/task4/spec2-extended.out
+h,4,0.30,t4-42-pages,-f /cases.hidden/task4/42-pages.txt -t task4,/cases.hidden/task4/42-pages.out
+h,4,0.50,t4-500,-f /cases.hidden/task4/500.txt -t task4,/cases.hidden/task4/500.out
+h,4,0.40,t4-1000,-t task4 -f /cases.hidden/task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/../task4/🅒🅞🅜🅟❸⓿⓿❷❸\/1000.txt,/cases.hidden/task4/🅒🅞🅜🅟❸⓿⓿❷❸\/1000.out
+h,4,0.30,t4-10000,-f /cases.hidden/task4/10000.in -t task4,/cases.hidden/task4/10000-4.out
+h,echo,,Valgrind (Hidden),,
+h,v2,0,valgrind-task2,,,
+h,v4,0,valgrind-task4,,,
+h,echo,,Extra,,
+h,4,0,empty,-f /cases.hidden/extra/empty -t task4,/cases.hidden/extra/empty
+h,4,0,t3-10000,-f /cases.hidden/task4/10000.in -t task3,/cases.hidden/task4/10000-3.out
+h,4,0,ed169,-f /cases.hidden/extra/ed169.txt -t task4,/cases.hidden/extra/ed169.out
+h,1,0,ed402,-f /cases.hidden/extra/ed402.txt -t task1,/cases.hidden/extra/ed402.out
+h,4,0,ed416-1,-f /cases.hidden/extra/ed416-1.txt -t task4,/cases.hidden/extra/ed416-1.out
+h,4,0,ed416-2,-f /cases.hidden/extra/ed416-2.txt -t task4,/cases.hidden/extra/ed416-2.out
+h,4,0,ed416-3,-f /cases.hidden/extra/ed416-3.txt -t task4,/cases.hidden/extra/ed416-3.out
+h,4,0,ed416-4.t1,-f /cases.hidden/extra/ed416-4.t1.txt -t task4,/cases.hidden/extra/ed416-4.t1.out
+h,4,0,ed416-4.t2,-f /cases.hidden/extra/ed416-4.t2.txt -t task4,/cases.hidden/extra/ed416-4.t2.out
+h,4,0,ed416-4.t3,-f /cases.hidden/extra/ed416-4.t3.txt -t task4,/cases.hidden/extra/ed416-4.t3.out
+h,4,0,ed416-4.t4,-f /cases.hidden/extra/ed416-4.t4.txt -t task4,/cases.hidden/extra/ed416-4.t4.out
+h,4,0,ed416-4.10k1,-f /cases.hidden/extra/ed416-4.10k1.txt -t task4,/cases.hidden/extra/ed416-4.10k1.out
+h,4,0,ed416-4.10k2,-f /cases.hidden/extra/ed416-4.10k2.txt -t task4,/cases.hidden/extra/ed416-4.10k2.out
+h,4,0,ed416-4.10k3,-f /cases.hidden/extra/ed416-4.10k3.txt -t task4,/cases.hidden/extra/ed416-4.10k3.out
+h,4,0,ed416-4.10k4,-f /cases.hidden/extra/ed416-4.10k4.txt -t task4,/cases.hidden/extra/ed416-4.10k4.out
+h,4,0,ed416-4.long,-f /cases.hidden/extra/ed416-4.long.txt -t task4,/cases.hidden/extra/ed416-4.long.out
+h,4,0,ed416-4.million,-f /cases.hidden/extra/ed416-4.million.txt -t task4,/cases.hidden/extra/ed416-4.million.out
