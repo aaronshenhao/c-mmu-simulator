@@ -62,7 +62,7 @@ int main(int argc, char *argv[]) {
     }
 
     // For reading
-    int line_num = 0;
+    unsigned int line_num = 0;
     char buffer[MAX_LINE_LENGTH];
     char *end_ptr; // Used by strtol
 
@@ -93,7 +93,7 @@ int main(int argc, char *argv[]) {
 
         // Check if conversion was successful
         if (errno == ERANGE) {
-            fprintf(stderr, "Address %s on line %d is out of range.\n", buffer,
+            fprintf(stderr, "Address %s on line %u is out of range.\n", buffer,
                     line_num);
             return 1;
         }
