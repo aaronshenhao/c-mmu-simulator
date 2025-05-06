@@ -68,7 +68,7 @@ bool tlb_flush(TLB *tlb, PageNumber page_to_evict) {
             tlb_remove(tlb, i);
 
             // Print execution transcript
-            printf("tlb-flush=%d,tlb-size=%lu\n", page_to_evict, tlb->size);
+            printf("tlb-flush=%u,tlb-size=%lu\n", page_to_evict, tlb->size);
             return true;
         }
     }
@@ -85,7 +85,7 @@ bool tlb_allocate(TLB *tlb, PageNumber page_number, FrameNumber frame_number) {
             tlb_write(tlb, i, page_number, frame_number);
 
             // Print the execution transcript
-            printf("tlb-remove=none,tlb-add=%d\n", page_number);
+            printf("tlb-remove=none,tlb-add=%u\n", page_number);
             return true;
         }
     }
@@ -112,7 +112,7 @@ void tlb_evict_and_allocate(TLB *tlb, PageNumber page_number, FrameNumber frame_
     tlb_write(tlb, oldest_index, page_number, frame_number);
 
     // Print the execution transcript
-    printf("tlb-remove=%d,tlb-add=%d\n", evicted_page, page_number);
+    printf("tlb-remove=%u,tlb-add=%u\n", evicted_page, page_number);
 }
 
 void tlb_write(TLB *tlb, TLBIndex write_idx, PageNumber page_number, FrameNumber frame_number) {

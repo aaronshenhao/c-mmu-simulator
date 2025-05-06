@@ -86,7 +86,7 @@ void parse_address(LogicalAddr logical_addr, PageNumber *page_number,
     *offset = calculate_offset(logical_addr);
 
     // Print execution transcript
-    printf("logical-address=%d,page-number=%d,offset=%d\n", logical_addr,
+    printf("logical-address=%u,page-number=%u,offset=%u\n", logical_addr,
            *page_number, *offset);
 }
 
@@ -105,11 +105,11 @@ void translate_address(MMU *mmu, LogicalAddr logical_addr) {
         if (tlb_lookup(tlb, page_number, &frame_number)) {
             const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
 
-            printf("tlb-hit=%d,page-number=%d,frame=%d,physical-address=%d\n",
+            printf("tlb-hit=%u,page-number=%u,frame=%u,physical-address=%u\n",
                     1, page_number, frame_number, physical_addr);
             return;
         } else {
-            printf("tlb-hit=%d,page-number=%d,frame=none,physical-address=none\n", 0,
+            printf("tlb-hit=%u,page-number=%u,frame=none,physical-address=none\n", 0,
                 page_number);
         }
     }
@@ -132,6 +132,6 @@ void translate_address(MMU *mmu, LogicalAddr logical_addr) {
     // 6. Print execution transcript
     const PhysicalAddr physical_addr = calculate_physical_address(frame_number, offset);
 
-    printf("page-number=%d,page-fault=%d,frame-number=%d,physical-address=%d\n",
+    printf("page-number=%u,page-fault=%u,frame-number=%u,physical-address=%u\n",
            page_number, page_fault, frame_number, physical_addr);
 }

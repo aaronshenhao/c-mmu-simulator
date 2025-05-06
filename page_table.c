@@ -38,7 +38,7 @@ PageNumber evict_page_with_fifo(MMU *mmu, PTE page_number, FrameNumber *freed_fr
     *freed_frame = pte_frame_num(pte);
 
     // Print eviction execution transcript
-    printf("evicted-page=%d,freed-frame=%d\n", evicted_page, *freed_frame);
+    printf("evicted-page=%u,freed-frame=%u\n", evicted_page, *freed_frame);
 
     return evicted_page;
 }
